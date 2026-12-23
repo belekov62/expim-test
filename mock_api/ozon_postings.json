@@ -1,0 +1,17 @@
+{
+  "comment": "Имитация ответа Ozon Seller API (/v3/posting/fbo/list + финансовые данные), упрощено",
+  "result": [
+    {
+      "posting_number": "05-1001-1",
+      "in_process_at": "2026-12-05T10:15:00Z",
+      "products": [{"offer_id": "OZ-A-001", "quantity": 2, "price": "1500.00"}],
+      "financial_data": {"commission_amount": 300, "logistics": 100, "advertising": 150}
+    },
+    {
+      "posting_number": "07-1002-1",
+      "in_process_at": "2026-12-07T12:40:00Z",
+      "products": [{"offer_id": "OZ-B-002", "quantity": 2, "price": "1200.00"}],
+      "financial_data": {"commission_amount": 240, "logistics": 120, "advertising": 80}
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "products": [
+    {"sku": "A", "name": "Товар А", "listings": {"ozon": "OZ-A-001", "wb": "111001"}},
+    {"sku": "B", "name": "Товар Б", "listings": {"ozon": "OZ-B-002", "wb": "111002"}}
+  ]
+}

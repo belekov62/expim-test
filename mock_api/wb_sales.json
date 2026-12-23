@@ -1,0 +1,15 @@
+{
+  "comment": "Имитация ответа Wildberries Statistics API (/api/v1/supplier/reportDetailByPeriod), упрощено",
+  "data": [
+    {
+      "srid": "wb-6f1a2c",
+      "sale_dt": "2026-12-06",
+      "nm_id": 111001,
+      "quantity": 1,
+      "retail_price_withdisc_rub": 1500,
+      "ppvz_sales_commission": 150,
+      "delivery_rub": 50,
+      "advert_rub": 100
+    }
+  ]
+}
