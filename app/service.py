@@ -11,9 +11,13 @@ from datetime import date as _date
 
 from . import db
 from .fifo import recalculate
-from .importers import NormalizedSale, import_all, upsert_sale
+from .importers import MOCK_DIR, NormalizedSale, import_all, upsert_sale
 
 MARKETPLACES = ("ozon", "wb")
+DATASETS = {
+    "task": MOCK_DIR,                   # тестовые данные из задания
+    "extended": MOCK_DIR / "extended",  # ~3 месяца, 6 товаров (scripts/generate_demo_data.py)
+}
 
 
 class ServiceError(Exception):
@@ -91,9 +95,17 @@ def add_sale(conn: sqlite3.Connection, *, date: str, product_id: int, marketplac
 
 
 def reimport(conn: sqlite3.Connection) -> dict:
-    return import_all(conn)
+    row = conn.execute("SELECT value FROM meta WHERE key = 'dataset'").fetchone()
+    return import_all(conn, DATASETS[row[0] if row else "task"])
 
 
-def reset(conn: sqlite3.Connection) -> dict:
+def reset(conn: sqlite3.Connection, dataset: str = "task") -> dict:
+    """Очищает операции и загружает выбранный набор данных через адаптеры площадок."""
+    if dataset not in DATASETS:
+        raise ServiceError(422, f"Неизвестный набор данных: {dataset}")
     db.reset(conn)
-    return import_all(conn)
+    stats = import_all(conn, DATASETS[dataset])
+    with conn:
+        conn.execute("INSERT INTO meta(key, value) VALUES ('dataset', ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value", (dataset,))
+    return stats

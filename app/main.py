@@ -81,8 +81,9 @@ def create_app(db_file: Optional[str] = None) -> FastAPI:
         return service.reimport(conn)
 
     @app.post("/api/reset")
-    def reset():
-        return service.reset(conn)
+    def reset(dataset: Literal["task", "extended"] = "task"):
+        """Загрузить заново набор данных: task — из задания, extended — расширенный демо-набор."""
+        return _call(service.reset, conn, dataset)
 
     app.mount("/static", StaticFiles(directory=STATIC), name="static")
     return app

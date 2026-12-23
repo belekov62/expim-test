@@ -106,6 +106,27 @@ SELECT s.*,
        s.qty - COALESCE((SELECT SUM(r.qty) FROM returns r WHERE r.sale_id = s.id), 0) AS net_qty
 FROM sales s;
 
+-- Строки P&L: продажа (выручка, себестоимость FIFO) или финансовая операция (расход).
+-- Из неё строятся все отчёты: по товарам, по площадкам, по дням.
+CREATE VIEW IF NOT EXISTS pnl_lines AS
+SELECT s.date, s.product_id, s.marketplace,
+       s.net_qty                    AS qty,
+       s.net_qty * s.unit_price_kop AS revenue,
+       COALESCE((SELECT SUM(a.qty * a.unit_cost_kop) FROM cogs_allocations a WHERE a.sale_id = s.id), 0) AS cogs,
+       COALESCE((SELECT SUM(a.qty) FROM cogs_allocations a WHERE a.sale_id = s.id AND a.receipt_id IS NULL), 0) AS shortage_qty,
+       0 AS commission, 0 AS logistics, 0 AS advertising, 0 AS other_expenses
+FROM sales_net s
+UNION ALL
+SELECT f.date, f.product_id, f.marketplace, 0, 0, 0, 0,
+       CASE WHEN f.type = 'commission'  THEN f.amount_kop ELSE 0 END,
+       CASE WHEN f.type = 'logistics'   THEN f.amount_kop ELSE 0 END,
+       CASE WHEN f.type = 'advertising' THEN f.amount_kop ELSE 0 END,
+       CASE WHEN f.type NOT IN ('commission','logistics','advertising') THEN f.amount_kop ELSE 0 END
+FROM financial_operations f;
+
+-- Служебные настройки (например, какой демо-набор загружен).
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
+
 CREATE INDEX IF NOT EXISTS ix_sales_date    ON sales(date);
 CREATE INDEX IF NOT EXISTS ix_receipts_prod ON receipts(product_id, date);
 CREATE INDEX IF NOT EXISTS ix_finops_date   ON financial_operations(date);

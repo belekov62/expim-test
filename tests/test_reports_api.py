@@ -78,3 +78,28 @@ def test_drilldown_sums_to_kpi(client):
     dd = client.get("/api/drilldown").json()["totals"]
     k = client.get("/api/dashboard").json()["kpi"]
     assert dd == {"revenue": k["revenue"], "cogs": k["cogs"], "expenses": k["expenses"], "profit": k["profit"]}
+
+
+def test_previous_period_has_same_length():
+    from app.reports import previous_period
+    assert previous_period("2026-12-01", "2026-12-24") == ("2026-11-07", "2026-11-30")
+    assert previous_period(None, "2026-12-24") is None
+
+
+def test_daily_series_adds_up_to_kpi(client):
+    d = client.get("/api/dashboard").json()
+    assert [x["date"] for x in d["daily"]] == ["2026-12-05", "2026-12-06", "2026-12-07"]
+    assert round(sum(x["profit"] for x in d["daily"]), 2) == d["kpi"]["profit"]
+
+
+def test_extended_dataset_is_consistent(client):
+    assert client.post("/api/reset", params={"dataset": "extended"}).status_code == 200
+    d = client.get("/api/dashboard").json()
+    assert d["dataset"] == "extended" and d["warnings"] == []  # генератор не продаёт больше остатка
+    assert len(d["by_product"]) == 6 and d["kpi"]["revenue"] > 1_000_000
+    dd = client.get("/api/drilldown").json()["totals"]
+    assert dd["revenue"] == d["kpi"]["revenue"] and round(dd["profit"], 2) == round(d["kpi"]["profit"], 2)
+    k = client.get("/api/dashboard", params={"date_from": "2026-12-01", "date_to": "2026-12-23"}).json()
+    assert k["kpi_prev"]["from"] == "2026-11-08" and k["kpi_prev"]["revenue"] > 0
+    client.post("/api/reset")  # обратно к данным задания
+    assert client.get("/api/dashboard").json()["kpi"]["profit"] == 1610

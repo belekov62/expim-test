@@ -35,7 +35,7 @@ ROUTES = {
     ("POST", "/api/receipts"): lambda c, p, b: service.add_receipt(c, **b),
     ("POST", "/api/sales"): lambda c, p, b: service.add_sale(c, **b),
     ("POST", "/api/import"): lambda c, p, b: service.reimport(c),
-    ("POST", "/api/reset"): lambda c, p, b: service.reset(c),
+    ("POST", "/api/reset"): lambda c, p, b: service.reset(c, p.get("dataset") or "task"),
 }
 
 

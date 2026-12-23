@@ -3,11 +3,13 @@ from __future__ import annotations
 
 import sqlite3
 from collections import defaultdict
+from datetime import date, timedelta
 from pathlib import Path
 
 SQL_DIR = Path(__file__).with_name("sql")
 PNL_SQL = (SQL_DIR / "pnl.sql").read_text(encoding="utf-8")
 STOCK_SQL = (SQL_DIR / "stock.sql").read_text(encoding="utf-8")
+DAILY_SQL = (SQL_DIR / "daily.sql").read_text(encoding="utf-8")
 
 MIN_DATE, MAX_DATE = "0001-01-01", "9999-12-31"
 MONEY = ("revenue", "cogs", "commission", "logistics", "advertising", "other_expenses", "expenses", "profit")
@@ -59,17 +61,45 @@ def stock(conn: sqlite3.Connection, as_of: str | None) -> list[dict]:
     return sorted(by_product.values(), key=lambda x: -x["value"])
 
 
-def dashboard(conn: sqlite3.Connection, date_from: str | None = None, date_to: str | None = None) -> dict:
+def _totals(conn: sqlite3.Connection, date_from: str | None, date_to: str | None) -> tuple[list[dict], dict]:
     rows = [dict(r) for r in conn.execute(PNL_SQL, _period(date_from, date_to))]
     total = _sum_rows(rows, None)
-    total = total[0] if total else {k: 0 for k in MONEY + ("qty", "shortage_qty")} | {"margin": None}
+    return rows, (total[0] if total else {**{k: 0 for k in MONEY + ("qty", "shortage_qty")}, "margin": None})
+
+
+def previous_period(date_from: str | None, date_to: str | None) -> tuple[str, str] | None:
+    """Предыдущий период той же длины: 01.12–24.12 → 07.11–30.11."""
+    if not (date_from and date_to):
+        return None
+    start, end = date.fromisoformat(date_from), date.fromisoformat(date_to)
+    days = (end - start).days + 1
+    return (start - timedelta(days=days)).isoformat(), (start - timedelta(days=1)).isoformat()
+
+
+def daily(conn: sqlite3.Connection, date_from: str | None = None, date_to: str | None = None) -> list[dict]:
+    return [{"date": r["date"], **{k: rub(r[k]) for k in ("revenue", "cogs", "expenses", "profit")}}
+            for r in conn.execute(DAILY_SQL, _period(date_from, date_to))]
+
+
+def dashboard(conn: sqlite3.Connection, date_from: str | None = None, date_to: str | None = None) -> dict:
+    rows, total = _totals(conn, date_from, date_to)
+    prev = previous_period(date_from, date_to)
+    kpi_prev = None
+    if prev:
+        _, p = _totals(conn, *prev)
+        kpi_prev = {"from": prev[0], "to": prev[1],
+                    **{k: p[k] for k in ("revenue", "cogs", "expenses", "profit", "margin", "qty")}}
     stock_rows = stock(conn, date_to)
     warnings = []
     if total["shortage_qty"]:
         warnings.append(f"Не хватает остатков на {total['shortage_qty']} шт.: продано больше, чем поступило. "
                         f"Себестоимость этих единиц не определена, прибыль завышена.")
+    meta = conn.execute("SELECT value FROM meta WHERE key = 'dataset'").fetchone()
     return {
         "period": {"from": date_from, "to": date_to},
+        "dataset": meta[0] if meta else "task",
+        "kpi_prev": kpi_prev,
+        "daily": daily(conn, date_from, date_to),
         "kpi": {
             **{k: total[k] for k in ("revenue", "cogs", "expenses", "profit", "margin", "qty")},
             "stock_value": round(sum(p["value"] for p in stock_rows), 2),

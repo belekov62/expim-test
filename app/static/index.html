@@ -79,17 +79,55 @@
   #pyLoading span { color: var(--muted); font-size: 13px; }
   .demo { background: #eef3ff; color: #23408e; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
   .demo a { color: inherit; }
+  .delta { font-size: 12px; font-weight: 600; color: var(--muted); }
+  .delta.up { color: var(--good); } .delta.down { color: var(--bad); }
+  .chart-card { margin-bottom: 14px; }
+  .chart-legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--muted); }
+  .chart-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+  #chart { position: relative; }
+  #chart svg { width: 100%; height: auto; display: block; }
+  #chart .hit { fill: transparent; cursor: pointer; }
+  #chart .hit:hover { fill: rgba(47,91,234,.06); }
+  #tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 6px; white-space: nowrap; display: none; font-variant-numeric: tabular-nums; z-index: 3; }
+  tr.loss td { background: #fff5f4; }
+  .grid2 > * { min-width: 0; }
+  .tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #dataset { max-width: 200px; }
+  .period input { width: 132px; }
+  header .primary { padding: 7px 10px; }
+  @media (max-width: 700px) {
+    header { padding: 10px 14px; gap: 8px; position: static; }
+    header h1 { width: 100%; }
+    .period input { width: 138px; }
+    main { padding: 14px 12px 40px; }
+    .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi { padding: 12px; } .kpi .value { font-size: 20px; }
+    .kpi.main { grid-column: span 2; }
+    .card { padding: 12px; }
+    .mp, .formgrid { grid-template-columns: 1fr; }
+    dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; margin: 0; }
+    .dlg-body { max-height: calc(100dvh - 56px); }
+    .sale-block .row { flex-wrap: wrap; }
+    th, td { padding: 6px; }
+    .chart-legend .hint { display: none; }
+    .chips button { padding: 5px 8px; }
+  }
 </style>
 <!--STATIC_MODE-->
 </head>
 <body>
 <header>
-  <h1>EXPIM · Аналитика <small>Ozon + Wildberries</small></h1>
+  <h1>EXPIM · Аналитика</h1>
   <div class="chips" id="presets">
     <button data-p="all" class="on">Весь период</button>
     <button data-p="month">Этот месяц</button>
+    <button data-p="30d">30 дней</button>
     <button data-p="7d">7 дней</button>
   </div>
+  <select id="dataset" title="Набор данных">
+    <option value="task">Данные задания</option>
+    <option value="extended">Демо: 3 мес., 6 товаров</option>
+  </select>
   <div class="period">
     <input type="date" id="from"> — <input type="date" id="to">
   </div>
@@ -103,10 +141,15 @@
   <div id="warnings"></div>
   <section class="kpis" id="kpis"></section>
 
+  <section class="card chart-card">
+    <h2>Динамика по дням <span class="chart-legend"><span><i style="background:#c9d6f8"></i>Выручка</span><span><i style="background:var(--good)"></i>Прибыль</span><span class="hint">нажмите на день — расшифровка</span></span></h2>
+    <div id="chart"></div>
+  </section>
+
   <section class="grid2">
     <div class="card">
       <h2>Какие товары приносят прибыль <span>нажмите строку — расшифровка</span></h2>
-      <table id="products"></table>
+      <div class="tw"><table id="products"></table></div>
       <h2 style="margin-top:20px">Коротко</h2>
       <ul id="insights" style="margin:0;padding-left:18px;line-height:1.8"></ul>
     </div>
@@ -121,12 +164,12 @@
 
   <section class="grid2">
     <div class="card">
-      <h2>Расходы: товар × площадка <span>где выше всего расходы</span></h2>
-      <table id="matrix"></table>
+      <h2>Товар × площадка <span>где выше всего расходы и где убыток</span></h2>
+      <div class="tw"><table id="matrix"></table></div>
     </div>
     <div class="card">
       <h2>Деньги в товарных остатках <span id="stockdate"></span></h2>
-      <table id="stock"></table>
+      <div class="tw"><table id="stock"></table></div>
     </div>
   </section>
 
@@ -136,7 +179,7 @@
       <button data-t="sales" class="on">Продажи</button>
       <button data-t="receipts">Поступления</button>
     </div>
-    <table id="ops"></table>
+    <div class="tw"><table id="ops"></table></div>
   </section>
 </main>
 
@@ -151,7 +194,8 @@ const dlg = $('dlg');
 const MP = { ozon: 'Ozon', wb: 'Wildberries' };
 const EXP = { cogs: 'Себестоимость (FIFO)', commission: 'Комиссия', logistics: 'Логистика', advertising: 'Реклама', other_expenses: 'Прочее', profit: 'Прибыль' };
 const COLORS = { cogs: 'var(--c-cogs)', commission: 'var(--c-commission)', logistics: 'var(--c-logistics)', advertising: 'var(--c-advertising)', other_expenses: 'var(--c-other)', profit: 'var(--c-profit)' };
-const fmt = (v) => (v ?? 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
+// от 1 000 ₽ округляем до рубля: собственнику копейки в крупных суммах мешают читать
+const fmt = (v) => (v ?? 0).toLocaleString('ru-RU', { maximumFractionDigits: Math.abs(v ?? 0) >= 1000 ? 0 : 2 }) + ' ₽';
 const pct = (v) => v == null ? '—' : v.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
 const share = (a, b) => b ? pct(a / b * 100) : '—';
 const d = (iso) => iso ? iso.split('-').reverse().join('.') : '';
@@ -179,7 +223,8 @@ const localIso = (x) => new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toIS
 
 async function load() {
   const [dash, ops] = await Promise.all([api('/api/dashboard', period()), api('/api/operations', period())]);
-  renderWarnings(dash.warnings); renderKpis(dash); renderProducts(dash); renderStructure(dash);
+  state.dash = dash; $('dataset').value = dash.dataset;
+  renderWarnings(dash.warnings); renderKpis(dash); renderChart(dash); renderProducts(dash); renderStructure(dash);
   renderMarketplaces(dash); renderInsights(dash); renderMatrix(dash); renderStock(dash); renderOps(ops);
 }
 
@@ -187,13 +232,30 @@ function renderWarnings(ws) {
   $('warnings').innerHTML = ws.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
 }
 
-function renderKpis({ kpi }) {
+function marginDelta(cur, prev, kp) {
+  if (!kp || cur == null || prev == null) return '';
+  const diff = cur - prev;
+  if (Math.abs(diff) < 0.05) return '';
+  return ` <span class="delta ${diff > 0 ? 'up' : 'down'}" title="Предыдущий период ${d(kp.from)}–${d(kp.to)}: ${pct(prev)}">${diff > 0 ? '▲' : '▼'} ${Math.abs(diff).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} п.п.</span>`;
+}
+
+// neutral: изменение показываем без оценки «хорошо/плохо» (рост себестоимости при росте продаж — норма)
+function delta(cur, prev, kp, { neutral = false, pp = false } = {}) {
+  if (!kp || prev == null || cur == null) return '';
+  let diff, txt;
+  if (pp) { diff = cur - prev; txt = `${Math.abs(diff).toLocaleString('ru-RU', { maximumFractionDigits: 1 })} п.п.`; }
+  else { if (!prev) return ''; diff = (cur - prev) / Math.abs(prev) * 100; txt = `${Math.abs(diff).toLocaleString('ru-RU', { maximumFractionDigits: 0 })} %`; }
+  const flat = Math.abs(diff) < 0.5;
+  return `<span class="delta ${flat || neutral ? '' : diff > 0 ? 'up' : 'down'}" title="Предыдущий период ${d(kp.from)}–${d(kp.to)}">${flat ? '≈' : diff > 0 ? '▲' : '▼'} ${txt}</span> <span class="muted" style="font-size:12px">к пред. периоду</span>`;
+}
+
+function renderKpis({ kpi, kpi_prev: kp }) {
   const exp = kpi.expenses;
   const cards = [
-    { cls: 'main', label: 'Прибыль', value: fmt(kpi.profit), sub: `маржа ${pct(kpi.margin)}`, on: () => drill('Прибыль') },
-    { label: 'Выручка', value: fmt(kpi.revenue), sub: `${kpi.qty} шт продано`, on: () => drill('Выручка') },
-    { label: 'Себестоимость продаж', value: fmt(kpi.cogs), sub: 'по FIFO', on: () => drill('Себестоимость') },
-    { label: 'Расходы площадок', value: fmt(exp), sub: kpi.revenue ? `${share(exp, kpi.revenue)} от выручки` : '—', on: () => drill('Расходы') },
+    { cls: 'main', label: 'Прибыль', value: fmt(kpi.profit), sub: `маржа ${pct(kpi.margin)}${marginDelta(kpi.margin, kp?.margin, kp)}`, dl: delta(kpi.profit, kp?.profit, kp), on: () => drill('Прибыль') },
+    { label: 'Выручка', value: fmt(kpi.revenue), sub: `${kpi.qty} шт продано`, dl: delta(kpi.revenue, kp?.revenue, kp), on: () => drill('Выручка') },
+    { label: 'Себестоимость продаж', value: fmt(kpi.cogs), sub: 'по FIFO', dl: delta(kpi.cogs, kp?.cogs, kp, { neutral: true }), on: () => drill('Себестоимость') },
+    { label: 'Расходы площадок', value: fmt(exp), sub: kpi.revenue ? `${share(exp, kpi.revenue)} от выручки` : '—', dl: delta(exp, kp?.expenses, kp, { neutral: true }), on: () => drill('Расходы') },
     { label: 'Деньги в остатках', value: fmt(kpi.stock_value), sub: `${kpi.stock_qty} шт на складе`, on: () => showStock() },
   ];
   $('kpis').innerHTML = '';
@@ -201,7 +263,7 @@ function renderKpis({ kpi }) {
     const el = document.createElement('div');
     el.className = 'kpi ' + (c.cls || '');
     el.title = 'Нажмите, чтобы увидеть, из каких операций сложилась цифра';
-    el.innerHTML = `<div class="label">${c.label}</div><div class="value">${c.value}</div><div class="sub">${c.sub}</div>`;
+    el.innerHTML = `<div class="label">${c.label}</div><div class="value">${c.value}</div><div class="sub">${c.sub}</div>${c.dl ? `<div class="sub">${c.dl}</div>` : ''}`;
     el.onclick = c.on;
     $('kpis').appendChild(el);
   });
@@ -248,18 +310,19 @@ function renderInsights({ kpi, by_product, by_product_marketplace: rows }) {
     by_product.length > 1 ? `Самая высокая маржа — у <b>${esc([...by_product].sort((a, b) => (b.margin ?? -1e9) - (a.margin ?? -1e9))[0].product)}</b>; самая низкая прибыль — <b>${esc(worst.product)}</b> (${fmt(worst.profit)}).` : '',
     costly ? `Дороже всего обходится продажа <b>${esc(costly.product)}</b> на ${MP[costly.marketplace]}: расходы площадки ${fmt(costly.expenses)} — ${share(costly.expenses, costly.revenue)} выручки.` : '',
     `В товарных остатках заморожено <b>${fmt(kpi.stock_value)}</b> (${kpi.stock_qty} шт).`,
+    ...rows.filter((r) => r.profit < 0).map((r) => `<span class="neg">⚠ Убыток: <b>${esc(r.product)}</b> на ${MP[r.marketplace]} — ${fmt(r.profit)} (маржа ${pct(r.margin)}). Расходы площадки — ${share(r.expenses, r.revenue)} выручки.</span>`),
   ];
   $('insights').innerHTML = items.filter(Boolean).map((t) => `<li>${t}</li>`).join('');
 }
 
 function renderMatrix({ by_product_marketplace: rows }) {
   const max = Math.max(1, ...rows.map((r) => r.expenses));
-  $('matrix').innerHTML = `<thead><tr><th>Товар · площадка</th><th>Комиссия</th><th>Логистика</th><th>Реклама</th><th>Всего</th><th>% выручки</th></tr></thead>
-  <tbody>${rows.sort((a, b) => b.expenses - a.expenses).map((r) => `<tr class="click" data-pid="${r.product_id}" data-mp="${r.marketplace}" data-name="${esc(r.product)} · ${MP[r.marketplace]}">
+  $('matrix').innerHTML = `<thead><tr><th>Товар · площадка</th><th>Комиссия</th><th>Логистика</th><th>Реклама</th><th>Всего</th><th>% выручки</th><th>Прибыль</th></tr></thead>
+  <tbody>${rows.sort((a, b) => b.expenses - a.expenses).map((r) => `<tr class="click ${r.profit < 0 ? 'loss' : ''}" data-pid="${r.product_id}" data-mp="${r.marketplace}" data-name="${esc(r.product)} · ${MP[r.marketplace]}">
     <td>${esc(r.product)} ${badge(r.marketplace)}</td><td>${fmt(r.commission)}</td><td>${fmt(r.logistics)}</td><td>${fmt(r.advertising)}</td>
     <td><b style="color:${r.expenses === max ? 'var(--bad)' : 'inherit'}">${fmt(r.expenses)}</b></td>
-    <td>${share(r.expenses, r.revenue)}</td></tr>`).join('')
-    || '<tr><td colspan="6" class="muted">Нет данных</td></tr>'}</tbody>`;
+    <td>${share(r.expenses, r.revenue)}</td><td class="${cls(r.profit)}">${fmt(r.profit)}</td></tr>`).join('')
+    || '<tr><td colspan="7" class="muted">Нет данных</td></tr>'}</tbody>`;
   $('matrix').querySelectorAll('tr.click').forEach((tr) =>
     tr.onclick = () => drill(tr.dataset.name, { product_id: tr.dataset.pid, marketplace: tr.dataset.mp }));
 }
@@ -287,22 +350,24 @@ async function drill(title, filters = {}) {
   const r = await api('/api/drilldown', { ...period(), ...filters });
   const t = r.totals;
   $('dlgTitle').textContent = `${title}: из чего сложился показатель`;
-  const sales = r.sales.map((s) => `<div class="sale-block">
+  const LIMIT = 100;
+  const more = r.sales.length > LIMIT ? `<div class="muted" style="margin:6px 0 12px">Показаны первые ${LIMIT} продаж из ${r.sales.length}. Итоги выше посчитаны по всем. Сузьте период или выберите товар, чтобы увидеть остальные.</div>` : '';
+  const sales = r.sales.slice(0, LIMIT).map((s) => `<div class="sale-block">
     <div class="row"><span>${d(s.date)} ${badge(s.marketplace)} <b>${esc(s.product)}</b> <span class="muted">№ ${esc(s.external_id)}</span></span><span>${s.qty} × ${fmt(s.unit_price)} = <b>${fmt(s.revenue)}</b></span></div>
     ${s.cogs_parts.map((p) => `<div class="row sub"><span>− себестоимость: ${p.shortage ? '<span class="neg">нет партии (нехватка остатка)</span>' : `партия от ${d(p.receipt_date)}`}, ${p.qty} × ${fmt(p.unit_cost)}</span><span>−${fmt(p.amount)}</span></div>`).join('')}
     ${s.expenses.map((e) => `<div class="row sub"><span>− ${EXP[e.type] || e.type}</span><span>−${fmt(e.amount)}</span></div>`).join('')}
     <div class="row total"><span>Прибыль по продаже</span><span class="${cls(s.profit)}">${fmt(s.profit)}</span></div></div>`).join('');
   const unlinked = r.unlinked_expenses.length ? `<h4>Расходы без привязки к продаже</h4>${r.unlinked_expenses.map((e) => `<div class="row">${d(e.date)} ${badge(e.marketplace)} ${EXP[e.type] || e.type}: ${fmt(e.amount)}</div>`).join('')}` : '';
   $('dlgBody').innerHTML = `<div class="formula">Выручка <b>${fmt(t.revenue)}</b> − себестоимость <b>${fmt(t.cogs)}</b> − расходы <b>${fmt(t.expenses)}</b> = прибыль <b class="${cls(t.profit)}">${fmt(t.profit)}</b>
-    ${t.revenue ? ` · маржа ${share(t.profit, t.revenue)}` : ''}</div>${sales || '<div class="muted">Нет продаж за период</div>'}${unlinked}`;
+    ${t.revenue ? ` · маржа ${share(t.profit, t.revenue)}` : ''}</div>${sales || '<div class="muted">Нет продаж за период</div>'}${more}${unlinked}`;
   dlg.showModal();
 }
 
 function renderOps(ops) {
   if (state.opTab === 'sales') {
     $('ops').innerHTML = `<thead><tr><th>Дата</th><th>Площадка</th><th>Товар</th><th>№ операции</th><th>Шт</th><th>Цена</th><th>Выручка</th></tr></thead><tbody>
-    ${ops.sales.map((s) => `<tr class="click" onclick="drill('Продажа № ${esc(s.external_id)}', {sale_id: ${s.id}})"><td>${d(s.date)}</td><td class="l">${badge(s.marketplace)}</td><td class="l">${esc(s.product)}</td><td class="l muted">${esc(s.external_id)}</td><td>${s.net_qty}${s.net_qty !== s.qty ? ` <span class="muted">(из ${s.qty})</span>` : ''}</td><td>${fmt(s.unit_price)}</td><td>${fmt(s.revenue)}</td></tr>`).join('')
-      || '<tr><td colspan="7" class="muted">Нет продаж</td></tr>'}</tbody>`;
+    ${ops.sales.slice(0, 200).map((s) => `<tr class="click" onclick="drill('Продажа № ${esc(s.external_id)}', {sale_id: ${s.id}})"><td>${d(s.date)}</td><td class="l">${badge(s.marketplace)}</td><td class="l">${esc(s.product)}</td><td class="l muted">${esc(s.external_id)}</td><td>${s.net_qty}${s.net_qty !== s.qty ? ` <span class="muted">(из ${s.qty})</span>` : ''}</td><td>${fmt(s.unit_price)}</td><td>${fmt(s.revenue)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">Нет продаж</td></tr>'}</tbody>${ops.sales.length > 200 ? `<tfoot><tr><td colspan="7" class="muted" style="font-weight:400">Показаны последние 200 из ${ops.sales.length} продаж — сузьте период</td></tr></tfoot>` : ''}`;
   } else {
     $('ops').innerHTML = `<thead><tr><th>Дата</th><th>Товар</th><th>Документ</th><th>Источник</th><th>Шт</th><th>Цена закупки</th><th>Сумма</th></tr></thead><tbody>
     ${ops.receipts.map((r) => `<tr><td>${d(r.date)}</td><td class="l">${esc(r.product)}</td><td class="l muted">${esc(r.source === 'manual' ? 'вручную' : r.external_id)}</td><td class="l muted">${r.source === 'manual' ? 'интерфейс' : 'учётная система'}</td><td>${r.qty}</td><td>${fmt(r.unit_cost)}</td><td>${fmt(r.total)}</td></tr>`).join('')
@@ -340,8 +405,54 @@ function openForm(kind) {
 }
 
 async function resetData() {
-  await api('/api/reset', {}, { method: 'POST' });
+  await api('/api/reset', { dataset: $('dataset').value }, { method: 'POST' });
+  state.products = await api('/api/products');
   await load();
+}
+$('dataset').onchange = async () => { await resetData(); setPreset('all'); };
+
+const fmtShort = (v) => Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' млн'
+  : Math.abs(v) >= 1e3 ? (v / 1e3).toLocaleString('ru-RU', { maximumFractionDigits: Math.abs(v) < 1e4 ? 1 : 0 }) + ' тыс' : Math.round(v).toLocaleString('ru-RU');
+
+function renderChart({ daily }) {
+  const el = $('chart');
+  if (!daily.length) { el.innerHTML = '<div class="muted">Нет продаж за период</div>'; return; }
+  const byDate = Object.fromEntries(daily.map((x) => [x.date, x]));
+  const days = [];
+  const first = new Date(daily[0].date + 'T12:00'), last = new Date(daily[daily.length - 1].date + 'T12:00');
+  for (let t = first; t <= last; t = new Date(t.getTime() + 864e5)) {
+    const k = localIso(t); days.push(byDate[k] || { date: k, revenue: 0, profit: 0, expenses: 0, cogs: 0 });
+  }
+  // рисуем в реальную ширину контейнера, чтобы подписи не сжимались на телефоне
+  const W = Math.max(el.clientWidth || 1000, 300), H = W < 600 ? 190 : 230, L = W < 600 ? 46 : 62, R = 8, T = 10, B = 26;
+  const max = Math.max(1, ...days.map((x) => x.revenue)), min = Math.min(0, ...days.map((x) => x.profit));
+  const y = (v) => T + (max - v) / (max - min) * (H - T - B);
+  const bw = (W - L - R) / days.length;
+  const barW = Math.max(Math.min(bw * 0.72, 56), 1);
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => min + (max - min) * f);
+  const step = Math.ceil(days.length / Math.max(3, Math.floor((W - L) / 70)));
+  const pts = days.map((x, i) => `${L + i * bw + bw / 2},${y(x.profit)}`).join(' ');
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Выручка и прибыль по дням">
+    ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${Math.abs(v) < 1e-9 ? '#b8bfcc' : '#eef0f4'}"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7385">${fmtShort(v)}</text>`).join('')}
+    ${days.map((x, i) => `<rect x="${L + i * bw + (bw - barW) / 2}" y="${y(Math.max(x.revenue, 0))}" width="${barW}" height="${Math.max(y(0) - y(x.revenue), 0)}" rx="${Math.min(3, bw * 0.2)}" fill="#c9d6f8"/>`).join('')}
+    <polyline points="${pts}" fill="none" stroke="#138a52" stroke-width="2" stroke-linejoin="round"/>
+    ${days.length <= 45 ? days.map((x, i) => `<circle cx="${L + i * bw + bw / 2}" cy="${y(x.profit)}" r="3" fill="${x.profit < 0 ? '#c8372d' : '#138a52'}"/>`).join('') : ''}
+    ${days.map((x, i) => i % step === 0 ? `<text x="${L + i * bw + bw / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#6b7385">${x.date.slice(8)}.${x.date.slice(5, 7)}</text>` : '').join('')}
+    ${days.map((x, i) => `<rect class="hit" data-i="${i}" x="${L + i * bw}" y="${T}" width="${bw}" height="${H - T - B}"/>`).join('')}
+  </svg><div id="tip"></div>`;
+  const tip = $('tip');
+  el.querySelectorAll('.hit').forEach((r) => {
+    const x = days[+r.dataset.i];
+    r.onmousemove = (e) => {
+      const box = el.getBoundingClientRect();
+      tip.innerHTML = `<b>${d(x.date)}</b><br>Выручка ${fmt(x.revenue)}<br>Прибыль ${fmt(x.profit)}<br>Расходы ${fmt(x.expenses)}`;
+      tip.style.display = 'block';
+      tip.style.left = Math.min(e.clientX - box.left + 12, box.width - 170) + 'px';
+      tip.style.top = (e.clientY - box.top - 70) + 'px';
+    };
+    r.onmouseleave = () => { tip.style.display = 'none'; };
+    r.onclick = () => x.revenue || x.expenses ? drill(d(x.date), { date_from: x.date, date_to: x.date }) : null;
+  });
 }
 
 function setPreset(p) {
@@ -349,6 +460,7 @@ function setPreset(p) {
   if (p === 'all') { state.from = ''; state.to = ''; }
   if (p === 'month') { state.from = iso(new Date(now.getFullYear(), now.getMonth(), 1)); state.to = iso(now); }
   if (p === '7d') { state.from = iso(new Date(now - 6 * 864e5)); state.to = iso(now); }
+  if (p === '30d') { state.from = iso(new Date(now - 29 * 864e5)); state.to = iso(now); }
   $('from').value = state.from; $('to').value = state.to;
   document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
   load();
@@ -369,6 +481,8 @@ document.querySelectorAll('#opTabs button').forEach((b) => b.onclick = async () 
 if (window.EXPIM_STATIC) {
   $('demoNote').innerHTML = `<div class="demo"><b>Демо без сервера.</b> Тот же Python-код (FIFO, SQL-отчёты, адаптеры Ozon/WB) выполняется прямо в браузере через Pyodide, база SQLite — в памяти вкладки: добавленные операции сбросятся после перезагрузки. Полная версия (FastAPI + SQLite) и инструкция запуска — <a href="https://github.com/belekov62/expim-test" target="_blank">в репозитории</a>.</div>`;
 }
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => state.dash && renderChart(state.dash), 150); });
 (async () => { state.products = await api('/api/products'); await load(); })();
 </script>
 </body>

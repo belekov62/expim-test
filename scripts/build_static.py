@@ -18,7 +18,7 @@ def main():
     (DIST / "py").mkdir(parents=True)
 
     files = []
-    for pattern in ("app/*.py", "app/schema.sql", "app/sql/*.sql", "mock_api/*.json"):
+    for pattern in ("app/*.py", "app/schema.sql", "app/sql/*.sql", "mock_api/*.json", "mock_api/extended/*.json"):
         for src in sorted(ROOT.glob(pattern)):
             rel = src.relative_to(ROOT).as_posix()
             if rel in SKIP:
