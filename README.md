@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/belekov62/expim-test/actions/workflows/ci.yml/badge.svg)](https://github.com/belekov62/expim-test/actions/workflows/ci.yml)
 
-**Демо без установки:** DEMO_URL
+**Демо без установки:** https://expim-demo.netlify.app (первая загрузка 5–15 с: в браузере запускается Python)
 
 Модуль товарного учёта и финансовой аналитики для продаж на Ozon и Wildberries. Себестоимость считается по FIFO. Дашборд показывает P&L по товарам и площадкам, остатки в деньгах и расшифровку любого показателя до конкретных операций.
 
