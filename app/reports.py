@@ -87,14 +87,17 @@ def dashboard(conn: sqlite3.Connection, date_from: str | None = None, date_to: s
 
 
 def drilldown(conn: sqlite3.Connection, date_from: str | None = None, date_to: str | None = None,
-              product_id: int | None = None, marketplace: str | None = None) -> dict:
+              product_id: int | None = None, marketplace: str | None = None,
+              sale_id: int | None = None) -> dict:
     """Из каких операций сложились показатели: продажи → партии FIFO → расходы."""
-    params = {**_period(date_from, date_to), "product_id": product_id, "marketplace": marketplace}
-    flt = "AND (:product_id IS NULL OR {t}.product_id = :product_id) AND (:marketplace IS NULL OR {t}.marketplace = :marketplace)"
+    params = {**_period(date_from, date_to), "product_id": product_id, "marketplace": marketplace,
+              "sale_id": sale_id}
+    flt = "AND (:product_id IS NULL OR {t}.product_id = :product_id) AND (:marketplace IS NULL OR {t}.marketplace = :marketplace)" \
+          " AND (:sale_id IS NULL OR {t}.{sid} = :sale_id)"
     sales = [dict(r) for r in conn.execute(
         f"""SELECT s.id, s.date, s.marketplace, s.external_id, p.name AS product, s.net_qty AS qty, s.unit_price_kop
             FROM sales_net s JOIN products p ON p.id = s.product_id
-            WHERE s.date BETWEEN :date_from AND :date_to {flt.format(t='s')} ORDER BY s.date, s.id""", params)]
+            WHERE s.date BETWEEN :date_from AND :date_to {flt.format(t='s', sid='id')} ORDER BY s.date, s.id""", params)]
     lines = []
     for s in sales:
         allocs = [dict(a) for a in conn.execute(
@@ -113,7 +116,7 @@ def drilldown(conn: sqlite3.Connection, date_from: str | None = None, date_to: s
     expenses = [dict(r) for r in conn.execute(
         f"""SELECT f.id, f.date, f.marketplace, f.type, f.amount_kop, f.sale_id, f.external_id, p.name AS product
             FROM financial_operations f LEFT JOIN products p ON p.id = f.product_id
-            WHERE f.date BETWEEN :date_from AND :date_to {flt.format(t='f')} ORDER BY f.date, f.id""", params)]
+            WHERE f.date BETWEEN :date_from AND :date_to {flt.format(t='f', sid='sale_id')} ORDER BY f.date, f.id""", params)]
     for e in expenses:
         e["amount"] = rub(e.pop("amount_kop"))
     for line in lines:

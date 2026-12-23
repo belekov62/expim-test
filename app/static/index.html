@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EXPIM — управленческая аналитика</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --ink: #1d2433; --muted: #6b7385; --line: #e5e8ee;
+    --accent: #2f5bea; --good: #138a52; --bad: #c8372d; --warn-bg: #fff4e0; --warn: #8a5a00;
+    --c-cogs: #8a94a8; --c-commission: #e07b39; --c-logistics: #d4a72c; --c-advertising: #b0569a; --c-profit: #138a52; --c-other: #5c6b8a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 28px; display: flex; gap: 16px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 16px; margin: 0 auto 0 0; white-space: nowrap; }
+  header h1 small { color: var(--muted); font-weight: 400; margin-left: 8px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 22px 28px 60px; }
+  .period { display: flex; gap: 6px; align-items: center; }
+  input, select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+  button { font: inherit; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.link { border: 0; background: none; color: var(--accent); padding: 0; }
+  .chips button { padding: 5px 10px; font-size: 13px; }
+  .chips button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .warn { background: var(--warn-bg); color: var(--warn); border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-bottom: 18px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; cursor: pointer; transition: border-color .15s; }
+  .kpi:hover { border-color: var(--accent); }
+  .kpi .label { color: var(--muted); font-size: 12.5px; }
+  .kpi .value { font-size: 24px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .kpi.main { border-color: #cfe9db; background: #f3fbf6; }
+  .grid2 { display: grid; grid-template-columns: 3fr 2fr; gap: 14px; margin-bottom: 14px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; }
+  .card h2 { font-size: 14.5px; margin: 0 0 12px; display: flex; justify-content: space-between; align-items: baseline; }
+  .card h2 span { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 500; font-size: 12.5px; }
+  th:first-child, td:first-child { text-align: left; }
+  td.l { text-align: left; }
+  #ops th:nth-child(-n+4), #ops td:nth-child(-n+4) { text-align: left; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #f6f8ff; }
+  tfoot td { font-weight: 600; border-bottom: 0; }
+  .pos { color: var(--good); } .neg { color: var(--bad); }
+  .bar { height: 26px; display: flex; border-radius: 6px; overflow: hidden; margin: 6px 0 12px; }
+  .bar div { min-width: 2px; }
+  .legend { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 14px; font-variant-numeric: tabular-nums; }
+  .legend .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; }
+  .legend .pct { color: var(--muted); text-align: right; }
+  .mini { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; min-width: 60px; }
+  .mini div { height: 100%; background: var(--good); }
+  .mp { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .mp > div { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+  .mp > div:hover { border-color: var(--accent); }
+  .mp b { font-size: 18px; }
+  .muted { color: var(--muted); }
+  .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .badge { display: inline-block; font-size: 11.5px; padding: 1px 7px; border-radius: 10px; background: #eef1f7; color: var(--muted); }
+  .badge.ozon { background: #e6eeff; color: #1f4fd6; } .badge.wb { background: #f6e8fb; color: #8a2aa8; }
+  dialog { border: 0; border-radius: 12px; padding: 0; width: min(920px, 94vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background: rgba(20,24,36,.45); }
+  .dlg-head { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; }
+  .dlg-head h3 { margin: 0; font-size: 15px; }
+  .dlg-body { padding: 16px 18px; max-height: 70vh; overflow: auto; }
+  .formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .formgrid label { display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .formactions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .err { color: var(--bad); margin-top: 8px; }
+  .sale-block { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; }
+  .sale-block .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+  .sale-block .row.sub { color: var(--muted); padding-left: 14px; font-size: 13px; }
+  .sale-block .row.total { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 6px; font-weight: 600; }
+  .formula { background: #f6f8fb; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>EXPIM · Аналитика <small>Ozon + Wildberries</small></h1>
+  <div class="chips" id="presets">
+    <button data-p="all" class="on">Весь период</button>
+    <button data-p="month">Этот месяц</button>
+    <button data-p="7d">7 дней</button>
+  </div>
+  <div class="period">
+    <input type="date" id="from"> — <input type="date" id="to">
+  </div>
+  <button class="primary" onclick="openForm('receipt')">+ Поступление</button>
+  <button class="primary" onclick="openForm('sale')">+ Продажа</button>
+  <button onclick="resetData()" title="Удалить добавленные вручную операции и загрузить тестовые данные заново">↺ Сброс</button>
+</header>
+
+<main>
+  <div id="warnings"></div>
+  <section class="kpis" id="kpis"></section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Какие товары приносят прибыль <span>нажмите строку — расшифровка</span></h2>
+      <table id="products"></table>
+      <h2 style="margin-top:20px">Коротко</h2>
+      <ul id="insights" style="margin:0;padding-left:18px;line-height:1.8"></ul>
+    </div>
+    <div class="card">
+      <h2>Куда уходит выручка <span>доля от выручки</span></h2>
+      <div class="bar" id="bar"></div>
+      <div class="legend" id="legend"></div>
+      <h2 style="margin-top:18px">По маркетплейсам</h2>
+      <div class="mp" id="mps"></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Расходы: товар × площадка <span>где выше всего расходы</span></h2>
+      <table id="matrix"></table>
+    </div>
+    <div class="card">
+      <h2>Деньги в товарных остатках <span id="stockdate"></span></h2>
+      <table id="stock"></table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Операции за период</h2>
+    <div class="tabs chips" id="opTabs">
+      <button data-t="sales" class="on">Продажи</button>
+      <button data-t="receipts">Поступления</button>
+    </div>
+    <table id="ops"></table>
+  </section>
+</main>
+
+<dialog id="dlg">
+  <div class="dlg-head"><h3 id="dlgTitle"></h3><button class="link" onclick="dlg.close()">Закрыть ✕</button></div>
+  <div class="dlg-body" id="dlgBody"></div>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const dlg = $('dlg');
+const MP = { ozon: 'Ozon', wb: 'Wildberries' };
+const EXP = { cogs: 'Себестоимость (FIFO)', commission: 'Комиссия', logistics: 'Логистика', advertising: 'Реклама', other_expenses: 'Прочее', profit: 'Прибыль' };
+const COLORS = { cogs: 'var(--c-cogs)', commission: 'var(--c-commission)', logistics: 'var(--c-logistics)', advertising: 'var(--c-advertising)', other_expenses: 'var(--c-other)', profit: 'var(--c-profit)' };
+const fmt = (v) => (v ?? 0).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ₽';
+const pct = (v) => v == null ? '—' : v.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' %';
+const share = (a, b) => b ? pct(a / b * 100) : '—';
+const d = (iso) => iso ? iso.split('-').reverse().join('.') : '';
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const cls = (v) => v > 0 ? 'pos' : v < 0 ? 'neg' : '';
+const badge = (mp) => `<span class="badge ${mp}">${MP[mp] || mp}</span>`;
+
+let state = { from: '', to: '', opTab: 'sales', products: [] };
+
+async function api(path, params = {}, opts = {}) {
+  const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
+  const r = await fetch(path + (q.toString() ? '?' + q : ''), opts);
+  if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail ? JSON.stringify(e.detail) : r.statusText); }
+  return r.json();
+}
+const period = () => ({ date_from: state.from, date_to: state.to });
+const localIso = (x) => new Date(x.getTime() - x.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+
+async function load() {
+  const [dash, ops] = await Promise.all([api('/api/dashboard', period()), api('/api/operations', period())]);
+  renderWarnings(dash.warnings); renderKpis(dash); renderProducts(dash); renderStructure(dash);
+  renderMarketplaces(dash); renderInsights(dash); renderMatrix(dash); renderStock(dash); renderOps(ops);
+}
+
+function renderWarnings(ws) {
+  $('warnings').innerHTML = ws.map((w) => `<div class="warn">⚠ ${esc(w)}</div>`).join('');
+}
+
+function renderKpis({ kpi }) {
+  const exp = kpi.expenses;
+  const cards = [
+    { cls: 'main', label: 'Прибыль', value: fmt(kpi.profit), sub: `маржа ${pct(kpi.margin)}`, on: () => drill('Прибыль') },
+    { label: 'Выручка', value: fmt(kpi.revenue), sub: `${kpi.qty} шт продано`, on: () => drill('Выручка') },
+    { label: 'Себестоимость продаж', value: fmt(kpi.cogs), sub: 'по FIFO', on: () => drill('Себестоимость') },
+    { label: 'Расходы площадок', value: fmt(exp), sub: kpi.revenue ? `${share(exp, kpi.revenue)} от выручки` : '—', on: () => drill('Расходы') },
+    { label: 'Деньги в остатках', value: fmt(kpi.stock_value), sub: `${kpi.stock_qty} шт на складе`, on: () => showStock() },
+  ];
+  $('kpis').innerHTML = '';
+  cards.forEach((c) => {
+    const el = document.createElement('div');
+    el.className = 'kpi ' + (c.cls || '');
+    el.title = 'Нажмите, чтобы увидеть, из каких операций сложилась цифра';
+    el.innerHTML = `<div class="label">${c.label}</div><div class="value">${c.value}</div><div class="sub">${c.sub}</div>`;
+    el.onclick = c.on;
+    $('kpis').appendChild(el);
+  });
+}
+
+function renderProducts({ by_product, kpi }) {
+  const max = Math.max(1, ...by_product.map((p) => Math.abs(p.profit)));
+  $('products').innerHTML = `<thead><tr><th>Товар</th><th>Шт</th><th>Выручка</th><th>Себест.</th><th>Расходы</th><th>Прибыль</th><th>Маржа</th><th></th></tr></thead>
+  <tbody>${by_product.map((p) => `<tr class="click" data-pid="${p.product_id}" data-name="${esc(p.product)}">
+    <td>${esc(p.product)}</td><td>${p.qty}</td><td>${fmt(p.revenue)}</td><td>${fmt(p.cogs)}</td><td>${fmt(p.expenses)}</td>
+    <td class="${cls(p.profit)}"><b>${fmt(p.profit)}</b></td><td>${pct(p.margin)}</td>
+    <td><div class="mini"><div style="width:${Math.max(0, p.profit) / max * 100}%"></div></div></td></tr>`).join('')
+    || '<tr><td colspan="8" class="muted">Нет продаж за период</td></tr>'}</tbody>
+  <tfoot><tr><td>Итого</td><td>${kpi.qty}</td><td>${fmt(kpi.revenue)}</td><td>${fmt(kpi.cogs)}</td><td>${fmt(kpi.expenses)}</td><td class="${cls(kpi.profit)}">${fmt(kpi.profit)}</td><td>${pct(kpi.margin)}</td><td></td></tr></tfoot>`;
+  $('products').querySelectorAll('tr.click').forEach((tr) =>
+    tr.onclick = () => drill(tr.dataset.name, { product_id: tr.dataset.pid }));
+}
+
+function renderStructure({ expense_structure: s, kpi }) {
+  const parts = { ...s, profit: Math.max(0, kpi.profit) };
+  const keys = Object.keys(parts).filter((k) => parts[k] > 0);
+  const base = kpi.revenue || 1;
+  $('bar').innerHTML = keys.map((k) => `<div title="${EXP[k]}: ${fmt(parts[k])}" style="flex:${parts[k]};background:${COLORS[k]}"></div>`).join('');
+  $('legend').innerHTML = keys.map((k) => `<div><span class="sw" style="background:${COLORS[k]}"></span>${EXP[k]}</div><div>${fmt(parts[k])}</div><div class="pct">${share(parts[k], base)}</div>`).join('')
+    || '<div class="muted">Нет данных</div>';
+}
+
+function renderMarketplaces({ by_marketplace }) {
+  $('mps').innerHTML = by_marketplace.map((m) => `<div data-mp="${m.marketplace}">
+    <div class="muted">${badge(m.marketplace)}</div>
+    <b class="${cls(m.profit)}">${fmt(m.profit)}</b> <span class="muted">прибыль</span>
+    <div class="muted">выручка ${fmt(m.revenue)} · маржа ${pct(m.margin)}</div>
+    <div class="muted">расходы ${fmt(m.expenses)}</div></div>`).join('') || '<div class="muted">Нет данных</div>';
+  $('mps').querySelectorAll('[data-mp]').forEach((el) => el.onclick = () => drill(MP[el.dataset.mp], { marketplace: el.dataset.mp }));
+}
+
+function renderInsights({ kpi, by_product, by_product_marketplace: rows }) {
+  if (!kpi.revenue) { $('insights').innerHTML = '<li class="muted">За выбранный период продаж нет</li>'; return; }
+  const best = by_product[0], worst = by_product[by_product.length - 1];
+  const costly = [...rows].sort((a, b) => b.expenses / (b.revenue || 1) - a.expenses / (a.revenue || 1))[0];
+  const items = [
+    `Заработали <b class="${cls(kpi.profit)}">${fmt(kpi.profit)}</b> с выручки ${fmt(kpi.revenue)} — маржа ${pct(kpi.margin)}.`,
+    `Больше всего прибыли приносит <b>${esc(best.product)}</b>: ${fmt(best.profit)} (маржа ${pct(best.margin)}).`,
+    by_product.length > 1 ? `Самая высокая маржа — у <b>${esc([...by_product].sort((a, b) => (b.margin ?? -1e9) - (a.margin ?? -1e9))[0].product)}</b>; самая низкая прибыль — <b>${esc(worst.product)}</b> (${fmt(worst.profit)}).` : '',
+    costly ? `Дороже всего обходится продажа <b>${esc(costly.product)}</b> на ${MP[costly.marketplace]}: расходы площадки ${fmt(costly.expenses)} — ${share(costly.expenses, costly.revenue)} выручки.` : '',
+    `В товарных остатках заморожено <b>${fmt(kpi.stock_value)}</b> (${kpi.stock_qty} шт).`,
+  ];
+  $('insights').innerHTML = items.filter(Boolean).map((t) => `<li>${t}</li>`).join('');
+}
+
+function renderMatrix({ by_product_marketplace: rows }) {
+  const max = Math.max(1, ...rows.map((r) => r.expenses));
+  $('matrix').innerHTML = `<thead><tr><th>Товар · площадка</th><th>Комиссия</th><th>Логистика</th><th>Реклама</th><th>Всего</th><th>% выручки</th></tr></thead>
+  <tbody>${rows.sort((a, b) => b.expenses - a.expenses).map((r) => `<tr class="click" data-pid="${r.product_id}" data-mp="${r.marketplace}" data-name="${esc(r.product)} · ${MP[r.marketplace]}">
+    <td>${esc(r.product)} ${badge(r.marketplace)}</td><td>${fmt(r.commission)}</td><td>${fmt(r.logistics)}</td><td>${fmt(r.advertising)}</td>
+    <td><b style="color:${r.expenses === max ? 'var(--bad)' : 'inherit'}">${fmt(r.expenses)}</b></td>
+    <td>${share(r.expenses, r.revenue)}</td></tr>`).join('')
+    || '<tr><td colspan="6" class="muted">Нет данных</td></tr>'}</tbody>`;
+  $('matrix').querySelectorAll('tr.click').forEach((tr) =>
+    tr.onclick = () => drill(tr.dataset.name, { product_id: tr.dataset.pid, marketplace: tr.dataset.mp }));
+}
+
+let lastStock = [];
+function renderStock({ stock, kpi }) {
+  lastStock = stock;
+  $('stockdate').textContent = state.to ? `на ${d(state.to)}` : 'на сегодня';
+  $('stock').innerHTML = `<thead><tr><th>Товар</th><th>Партий</th><th>Шт</th><th>Стоимость</th></tr></thead>
+  <tbody>${stock.map((p) => `<tr class="click" onclick="showStock()"><td>${esc(p.product)}</td><td>${p.batches.length}</td><td>${p.qty}</td><td>${fmt(p.value)}</td></tr>`).join('')
+    || '<tr><td colspan="4" class="muted">Склад пуст</td></tr>'}</tbody>
+  <tfoot><tr><td>Итого</td><td></td><td>${kpi.stock_qty}</td><td>${fmt(kpi.stock_value)}</td></tr></tfoot>`;
+}
+
+function showStock() {
+  $('dlgTitle').textContent = 'Деньги в остатках — по партиям (FIFO)';
+  $('dlgBody').innerHTML = `<div class="formula">Остаток партии = поступило − списано продажами по FIFO. Стоимость = остаток × цена закупки этой партии.</div>
+  <table><thead><tr><th>Товар</th><th>Партия от</th><th>Осталось, шт</th><th>Цена закупки</th><th>Стоимость</th></tr></thead><tbody>
+  ${lastStock.flatMap((p) => p.batches.map((b) => `<tr><td>${esc(p.product)}</td><td>${d(b.date)}</td><td>${b.qty}</td><td>${fmt(b.unit_cost)}</td><td>${fmt(b.value)}</td></tr>`)).join('')
+    || '<tr><td colspan="5" class="muted">Нет остатков</td></tr>'}</tbody></table>`;
+  dlg.showModal();
+}
+
+async function drill(title, filters = {}) {
+  const r = await api('/api/drilldown', { ...period(), ...filters });
+  const t = r.totals;
+  $('dlgTitle').textContent = `${title}: из чего сложился показатель`;
+  const sales = r.sales.map((s) => `<div class="sale-block">
+    <div class="row"><span>${d(s.date)} ${badge(s.marketplace)} <b>${esc(s.product)}</b> <span class="muted">№ ${esc(s.external_id)}</span></span><span>${s.qty} × ${fmt(s.unit_price)} = <b>${fmt(s.revenue)}</b></span></div>
+    ${s.cogs_parts.map((p) => `<div class="row sub"><span>− себестоимость: ${p.shortage ? '<span class="neg">нет партии (нехватка остатка)</span>' : `партия от ${d(p.receipt_date)}`}, ${p.qty} × ${fmt(p.unit_cost)}</span><span>−${fmt(p.amount)}</span></div>`).join('')}
+    ${s.expenses.map((e) => `<div class="row sub"><span>− ${EXP[e.type] || e.type}</span><span>−${fmt(e.amount)}</span></div>`).join('')}
+    <div class="row total"><span>Прибыль по продаже</span><span class="${cls(s.profit)}">${fmt(s.profit)}</span></div></div>`).join('');
+  const unlinked = r.unlinked_expenses.length ? `<h4>Расходы без привязки к продаже</h4>${r.unlinked_expenses.map((e) => `<div class="row">${d(e.date)} ${badge(e.marketplace)} ${EXP[e.type] || e.type}: ${fmt(e.amount)}</div>`).join('')}` : '';
+  $('dlgBody').innerHTML = `<div class="formula">Выручка <b>${fmt(t.revenue)}</b> − себестоимость <b>${fmt(t.cogs)}</b> − расходы <b>${fmt(t.expenses)}</b> = прибыль <b class="${cls(t.profit)}">${fmt(t.profit)}</b>
+    ${t.revenue ? ` · маржа ${share(t.profit, t.revenue)}` : ''}</div>${sales || '<div class="muted">Нет продаж за период</div>'}${unlinked}`;
+  dlg.showModal();
+}
+
+function renderOps(ops) {
+  if (state.opTab === 'sales') {
+    $('ops').innerHTML = `<thead><tr><th>Дата</th><th>Площадка</th><th>Товар</th><th>№ операции</th><th>Шт</th><th>Цена</th><th>Выручка</th></tr></thead><tbody>
+    ${ops.sales.map((s) => `<tr class="click" onclick="drill('Продажа № ${esc(s.external_id)}', {sale_id: ${s.id}})"><td>${d(s.date)}</td><td class="l">${badge(s.marketplace)}</td><td class="l">${esc(s.product)}</td><td class="l muted">${esc(s.external_id)}</td><td>${s.net_qty}${s.net_qty !== s.qty ? ` <span class="muted">(из ${s.qty})</span>` : ''}</td><td>${fmt(s.unit_price)}</td><td>${fmt(s.revenue)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">Нет продаж</td></tr>'}</tbody>`;
+  } else {
+    $('ops').innerHTML = `<thead><tr><th>Дата</th><th>Товар</th><th>Документ</th><th>Источник</th><th>Шт</th><th>Цена закупки</th><th>Сумма</th></tr></thead><tbody>
+    ${ops.receipts.map((r) => `<tr><td>${d(r.date)}</td><td class="l">${esc(r.product)}</td><td class="l muted">${esc(r.source === 'manual' ? 'вручную' : r.external_id)}</td><td class="l muted">${r.source === 'manual' ? 'интерфейс' : 'учётная система'}</td><td>${r.qty}</td><td>${fmt(r.unit_cost)}</td><td>${fmt(r.total)}</td></tr>`).join('')
+      || '<tr><td colspan="7" class="muted">Нет поступлений</td></tr>'}</tbody>`;
+  }
+}
+
+function openForm(kind) {
+  const today = localIso(new Date());
+  const opts = state.products.map((p) => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  const isSale = kind === 'sale';
+  $('dlgTitle').textContent = isSale ? 'Новая продажа' : 'Новое поступление';
+  $('dlgBody').innerHTML = `<form id="f"><div class="formgrid">
+    <label>Дата<input type="date" name="date" value="${today}" required></label>
+    <label>Товар<select name="product_id">${opts}</select></label>
+    ${isSale ? `<label>Площадка<select name="marketplace"><option value="ozon">Ozon</option><option value="wb">Wildberries</option></select></label>` : ''}
+    <label>Количество, шт<input type="number" name="qty" min="1" value="1" required></label>
+    <label>${isSale ? 'Цена продажи за шт, ₽' : 'Цена закупки за шт, ₽'}<input type="number" name="${isSale ? 'unit_price' : 'unit_cost'}" min="0" step="0.01" required></label>
+    ${isSale ? `<label>Комиссия, ₽<input type="number" name="commission" min="0" step="0.01" value="0"></label>
+    <label>Логистика, ₽<input type="number" name="logistics" min="0" step="0.01" value="0"></label>
+    <label>Реклама, ₽<input type="number" name="advertising" min="0" step="0.01" value="0"></label>` : ''}
+  </div><div class="muted" style="margin-top:10px">После сохранения себестоимость всех продаж пересчитается по FIFO — в том числе если дата в прошлом.</div>
+  <div class="err" id="ferr"></div>
+  <div class="formactions"><button type="button" onclick="dlg.close()">Отмена</button><button class="primary">Сохранить и пересчитать</button></div></form>`;
+  $('f').onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target));
+    for (const k of Object.keys(body)) if (!['date', 'marketplace'].includes(k)) body[k] = Number(body[k]);
+    try {
+      const r = await api(isSale ? '/api/sales' : '/api/receipts', {}, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+      dlg.close(); await load();
+    } catch (err) { $('ferr').textContent = 'Ошибка: ' + err.message; }
+  };
+  dlg.showModal();
+}
+
+async function resetData() {
+  await api('/api/reset', {}, { method: 'POST' });
+  await load();
+}
+
+function setPreset(p) {
+  const now = new Date(); const iso = localIso;
+  if (p === 'all') { state.from = ''; state.to = ''; }
+  if (p === 'month') { state.from = iso(new Date(now.getFullYear(), now.getMonth(), 1)); state.to = iso(now); }
+  if (p === '7d') { state.from = iso(new Date(now - 6 * 864e5)); state.to = iso(now); }
+  $('from').value = state.from; $('to').value = state.to;
+  document.querySelectorAll('#presets button').forEach((b) => b.classList.toggle('on', b.dataset.p === p));
+  load();
+}
+
+document.querySelectorAll('#presets button').forEach((b) => b.onclick = () => setPreset(b.dataset.p));
+['from', 'to'].forEach((id) => $(id).onchange = () => {
+  state[id] = $(id).value;
+  document.querySelectorAll('#presets button').forEach((b) => b.classList.remove('on'));
+  load();
+});
+document.querySelectorAll('#opTabs button').forEach((b) => b.onclick = async () => {
+  state.opTab = b.dataset.t;
+  document.querySelectorAll('#opTabs button').forEach((x) => x.classList.toggle('on', x === b));
+  renderOps(await api('/api/operations', period()));
+});
+
+(async () => { state.products = await api('/api/products'); await load(); })();
+</script>
+</body>
+</html>

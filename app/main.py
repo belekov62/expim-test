@@ -62,8 +62,9 @@ def create_app(db_file: Optional[str] = None) -> FastAPI:
 
     @app.get("/api/drilldown")
     def drilldown(date_from: Optional[str] = None, date_to: Optional[str] = None,
-                  product_id: Optional[int] = None, marketplace: Optional[str] = None):
-        return reports.drilldown(conn, date_from, date_to, product_id, marketplace)
+                  product_id: Optional[int] = None, marketplace: Optional[str] = None,
+                  sale_id: Optional[int] = None):
+        return reports.drilldown(conn, date_from, date_to, product_id, marketplace, sale_id)
 
     @app.get("/api/operations")
     def operations(date_from: Optional[str] = None, date_to: Optional[str] = None):
