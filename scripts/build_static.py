@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 PYODIDE = "https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"
-SKIP = {"app/main.py"}
+SKIP = {"app/main.py", "app/mcp_server.py"}
 
 
 def main():
