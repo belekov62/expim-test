@@ -1,0 +1,10 @@
+services:
+  expim:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - expim-data:/data
+    restart: unless-stopped
+volumes:
+  expim-data:

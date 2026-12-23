@@ -1,5 +1,9 @@
 # EXPIM — прототип управленческой аналитики
 
+[![CI](https://github.com/belekov62/expim-test/actions/workflows/ci.yml/badge.svg)](https://github.com/belekov62/expim-test/actions/workflows/ci.yml)
+
+**Демо без установки:** DEMO_URL
+
 Модуль товарного учёта и финансовой аналитики для продаж на Ozon и Wildberries. Себестоимость считается по FIFO. Дашборд показывает P&L по товарам и площадкам, остатки в деньгах и расшифровку любого показателя до конкретных операций.
 
 ![Дашборд](docs/screenshot.jpg)
@@ -15,6 +19,12 @@ pip install -r requirements.txt
 
 uvicorn app.main:app --port 8000     # открыть http://localhost:8000
 pytest                               # тесты
+```
+
+Или через Docker:
+
+```bash
+docker compose up --build            # http://localhost:8000
 ```
 
 При первом запуске создаётся `data/expim.db` (SQLite), и в неё загружаются тестовые данные из задания. Загрузка идёт через имитацию API Ozon и WB (`mock_api/*.json`). Документация API: http://localhost:8000/docs.
@@ -45,9 +55,12 @@ pytest                               # тесты
 | FIFO | [app/fifo.py](app/fifo.py) |
 | Интеграции (адаптеры Ozon/WB, идемпотентный импорт) | [app/importers.py](app/importers.py), [mock_api/](mock_api/) |
 | Отчёты и расшифровка | [app/reports.py](app/reports.py) |
-| API | [app/main.py](app/main.py) |
+| Сервисный слой (добавление операций, проверки) | [app/service.py](app/service.py) |
+| HTTP API (FastAPI) | [app/main.py](app/main.py) |
+| Демо-версия в браузере (Pyodide) | [app/browser.py](app/browser.py), [scripts/build_static.py](scripts/build_static.py), [netlify.toml](netlify.toml) |
+| CI: тесты на Python 3.10/3.12, сборка демо, сборка и проверка Docker-образа | [.github/workflows/ci.yml](.github/workflows/ci.yml) |
 | Интерфейс | [app/static/index.html](app/static/index.html) |
-| Тесты (12 шт.) | [tests/](tests/) |
+| Тесты (14 шт.) | [tests/](tests/) |
 
 ## Функциональность
 
@@ -61,6 +74,10 @@ pytest                               # тесты
 - Добавление поступления или продажи с автоматическим пересчётом.
 - Блок «Коротко» — выводы для собственника обычным текстом.
 - Предупреждение, если продано больше, чем есть на складе (себестоимость не определена). Цифра в таком случае не подменяется нулём молча.
+
+## Демо-версия без сервера
+
+Ссылка на демо ведёт на статическую версию (Netlify). Python-сервер там не запустить, поэтому **тот же код ядра** (FIFO, SQL-отчёты, адаптеры Ozon/WB, сервисный слой) выполняется прямо в браузере через [Pyodide](https://pyodide.org) (Python в WebAssembly) со встроенной SQLite. Логика не продублирована на JavaScript: фронтенд вызывает `app/browser.py` вместо HTTP. Совпадение результатов проверяют тесты в `tests/test_browser.py`. Данные демо хранятся в памяти вкладки и сбрасываются после перезагрузки. Первый запуск занимает 5–15 секунд: браузер загружает Python.
 
 ## Ограничения прототипа и что дальше
 

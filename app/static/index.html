@@ -75,7 +75,12 @@
   .sale-block .row.total { border-top: 1px dashed var(--line); margin-top: 4px; padding-top: 6px; font-weight: 600; }
   .formula { background: #f6f8fb; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
   @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } .grid2 { grid-template-columns: 1fr; } }
+  #pyLoading { position: fixed; inset: 0; background: rgba(245,246,248,.92); display: flex; align-items: center; justify-content: center; z-index: 50; text-align: center; font-size: 15px; }
+  #pyLoading span { color: var(--muted); font-size: 13px; }
+  .demo { background: #eef3ff; color: #23408e; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+  .demo a { color: inherit; }
 </style>
+<!--STATIC_MODE-->
 </head>
 <body>
 <header>
@@ -94,6 +99,7 @@
 </header>
 
 <main>
+  <div id="demoNote"></div>
   <div id="warnings"></div>
   <section class="kpis" id="kpis"></section>
 
@@ -156,6 +162,13 @@ const badge = (mp) => `<span class="badge ${mp}">${MP[mp] || mp}</span>`;
 let state = { from: '', to: '', opTab: 'sales', products: [] };
 
 async function api(path, params = {}, opts = {}) {
+  if (window.EXPIM_PY) {  // демо-версия без сервера: тот же Python-код выполняется в браузере
+    const handle = await window.EXPIM_PY;
+    const clean = Object.fromEntries(Object.entries(params).filter(([, v]) => v !== '' && v != null));
+    const res = JSON.parse(handle(opts.method || 'GET', path, JSON.stringify(clean), opts.body || null));
+    if (!res.ok) throw new Error(res.error);
+    return res.data;
+  }
   const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== '' && v != null));
   const r = await fetch(path + (q.toString() ? '?' + q : ''), opts);
   if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail ? JSON.stringify(e.detail) : r.statusText); }
@@ -353,6 +366,9 @@ document.querySelectorAll('#opTabs button').forEach((b) => b.onclick = async () 
   renderOps(await api('/api/operations', period()));
 });
 
+if (window.EXPIM_STATIC) {
+  $('demoNote').innerHTML = `<div class="demo"><b>Демо без сервера.</b> Тот же Python-код (FIFO, SQL-отчёты, адаптеры Ozon/WB) выполняется прямо в браузере через Pyodide, база SQLite — в памяти вкладки: добавленные операции сбросятся после перезагрузки. Полная версия (FastAPI + SQLite) и инструкция запуска — <a href="https://github.com/belekov62/expim-test" target="_blank">в репозитории</a>.</div>`;
+}
 (async () => { state.products = await api('/api/products'); await load(); })();
 </script>
 </body>

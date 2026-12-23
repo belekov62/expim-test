@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Тесты бизнес-логики (FIFO, отчёты, API, демо-точка входа)
+        run: pytest -v
+      - name: Сборка статической демо-версии
+        run: python scripts/build_static.py
+
+  docker:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Сборка образа и проверка, что сервер отвечает
+        run: |
+          docker build -t expim .
+          docker run -d -p 8000:8000 --name expim expim
+          for i in $(seq 1 20); do curl -sf localhost:8000/api/dashboard && break; sleep 1; done
+          curl -sf localhost:8000/api/dashboard | python3 -c "import json,sys; k=json.load(sys.stdin)['kpi']; assert k['profit']==1610, k; print('OK', k)"
